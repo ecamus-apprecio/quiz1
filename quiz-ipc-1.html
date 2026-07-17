@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quiz IPC · Módulo 1 — Segmentación y Metodología</title>
+<style>
+  :root { --red:#E8001B; --blk:#1B1B1B; --wht:#fff; --gray:#f4f4f4; --mid:#888; --ok:#1a9e5c; --err:#E8001B; }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:Arial,sans-serif;background:var(--blk);min-height:100vh;display:flex;align-items:center;justify-content:center;padding:32px 16px;}
+  .card{background:var(--wht);border-radius:12px;max-width:680px;width:100%;overflow:hidden;}
+  .header{background:var(--blk);padding:28px 36px 24px;position:relative;}
+  .header::before{content:'';position:absolute;top:0;left:0;right:0;height:4px;background:var(--red);}
+  .kicker{font-size:11px;font-weight:700;letter-spacing:2px;color:var(--red);text-transform:uppercase;margin-bottom:8px;}
+  .header h1{color:var(--wht);font-size:22px;font-weight:700;line-height:1.25;}
+  .header .sub{color:#888;font-size:13px;margin-top:6px;}
+  .body{padding:32px 36px;}
+
+  /* email field */
+  .email-field{background:var(--gray);border-radius:10px;padding:18px 20px;margin-bottom:28px;}
+  .email-field label{display:block;font-size:12px;font-weight:700;color:var(--blk);letter-spacing:.5px;text-transform:uppercase;margin-bottom:8px;}
+  .email-field input{width:100%;border:2px solid #e0e0e0;border-radius:8px;padding:11px 14px;font-size:14px;font-family:Arial,sans-serif;color:var(--blk);background:var(--wht);outline:none;transition:border-color .15s;}
+  .email-field input:focus{border-color:var(--blk);}
+  .email-field input::placeholder{color:#bbb;}
+
+  /* questions */
+  .qblock{margin-bottom:28px;}
+  .q-num{font-size:11px;font-weight:700;letter-spacing:1.5px;color:var(--mid);text-transform:uppercase;margin-bottom:6px;}
+  .q-text{font-size:16px;font-weight:700;color:var(--blk);line-height:1.4;margin-bottom:14px;}
+  .opts{display:flex;flex-direction:column;gap:8px;}
+  .opt{display:flex;align-items:center;gap:12px;padding:12px 16px;border:2px solid #e0e0e0;border-radius:8px;cursor:pointer;transition:border-color .15s,background .15s;user-select:none;}
+  .opt:hover:not(.locked){border-color:var(--blk);background:var(--gray);}
+  .dot{width:18px;height:18px;border-radius:50%;border:2px solid #ccc;flex-shrink:0;display:flex;align-items:center;justify-content:center;}
+  .dot::after{content:'';width:8px;height:8px;border-radius:50%;background:transparent;}
+  .opt.sel .dot{border-color:var(--blk);}
+  .opt.sel .dot::after{background:var(--blk);}
+  .opt-label{font-size:14px;color:var(--blk);line-height:1.35;}
+
+  .opt.correct{border-color:var(--ok);background:#edfaf4;}
+  .opt.correct .dot{border-color:var(--ok);}
+  .opt.correct .dot::after{background:var(--ok);}
+  .opt.correct .opt-label{color:var(--ok);font-weight:700;}
+  .opt.wrong{border-color:var(--err);background:#fff0f2;}
+  .opt.wrong .dot{border-color:var(--err);}
+  .opt.wrong .dot::after{background:var(--err);}
+  .opt.wrong .opt-label{color:var(--err);}
+  .opt.missed{border-color:var(--ok);background:#edfaf4;}
+  .opt.missed .opt-label{color:var(--ok);font-style:italic;}
+
+  .feedback{display:none;font-size:13px;margin-top:10px;padding:10px 14px;border-radius:6px;line-height:1.5;}
+  .feedback.show{display:block;}
+  .fb-ok{background:#edfaf4;color:var(--ok);}
+  .fb-nok{background:#fff0f2;color:var(--err);}
+  .divider{border:none;border-top:1px solid #e8e8e8;margin:8px 0 28px;}
+
+  .btn-row{display:flex;justify-content:flex-end;margin-top:8px;}
+  .btn{background:var(--blk);color:var(--wht);border:none;border-radius:8px;padding:14px 32px;font-size:14px;font-weight:700;cursor:pointer;letter-spacing:.5px;transition:background .15s;}
+  .btn:hover{background:#333;}
+  .btn:disabled{background:#ccc;cursor:default;}
+
+  /* score */
+  .score-box{display:none;text-align:center;padding:32px 24px 28px;}
+  .score-box.show{display:block;}
+  .score-num{font-size:56px;font-weight:900;color:var(--blk);line-height:1;}
+  .score-num span{color:var(--red);}
+  .score-label{font-size:14px;color:var(--mid);margin-top:8px;margin-bottom:16px;}
+  .score-msg{font-size:16px;font-weight:700;color:var(--blk);margin-bottom:6px;}
+  .score-sub{font-size:13px;color:var(--mid);margin-bottom:24px;}
+
+  /* submit to sheets */
+  .sheets-btn{background:var(--red);color:var(--wht);border:none;border-radius:8px;padding:14px 28px;font-size:14px;font-weight:700;cursor:pointer;letter-spacing:.5px;}
+  .sheets-btn:hover{opacity:.88;}
+  .sheets-btn:disabled{opacity:.5;cursor:default;}
+  .sheets-status{font-size:13px;margin-top:12px;color:var(--mid);}
+  .sheets-status.ok{color:var(--ok);font-weight:700;}
+  .sheets-status.err{color:var(--err);}
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="header">
+    <div class="kicker">Capacitación IPC · Módulo 1</div>
+    <h1>Quiz de verificación<br>Segmentación y Metodología</h1>
+    <div class="sub">4 preguntas · Selecciona una alternativa por pregunta</div>
+  </div>
+  <div class="body">
+    <div class="email-field">
+      <label for="exec-email">Tu correo corporativo</label>
+      <input type="email" id="exec-email" placeholder="nombre@empresa.com" oninput="checkReady()">
+    </div>
+    <div id="quiz-area"></div>
+    <div class="btn-row">
+      <button class="btn" id="submit-btn" disabled onclick="submitQuiz()">Ver resultado</button>
+    </div>
+    <div class="score-box" id="score-box">
+      <div class="score-num" id="score-num"></div>
+      <div class="score-label">respuestas correctas</div>
+      <div class="score-msg" id="score-msg"></div>
+      <div class="score-sub" id="score-sub"></div>
+      <button class="sheets-btn" id="sheets-btn" onclick="saveToSheets()">Guardar resultados</button>
+      <div class="sheets-status" id="sheets-status"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── CONFIG ───────────────────────────────────────────────────────────────────
+const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyAWgmRaSHmVZ27V49RfTIXCcwbHX7Uxxa521kzJWVIhEkeFyPyIJi2is3RgJu1WxUP/exec'; // reemplazar con la URL del web app
+const QUIZ_NAME = 'Módulo 1 — Segmentación y Metodología';
+
+// ─── PREGUNTAS ────────────────────────────────────────────────────────────────
+const QUESTIONS = [
+  {
+    text: '¿Cuál de los siguientes criterios clasifica a un cliente como <em>Recurrente</em>?',
+    feedback_ok: '✓ Correcto. Un cliente es Recurrente si compra en 6 o más meses distintos en los últimos 12 meses. También aplica si compra en 4–5 meses pero sus 2 meses top concentran menos del 70% del volumen anual.',
+    feedback_nok: '✗ Incorrecto. Un cliente Recurrente compra en 6 o más meses distintos en los últimos 12 meses (o 4–5 meses con concentración menor al 70% en sus 2 meses top).',
+    options: [
+      { text: 'Compra en 1 a 3 meses distintos en los últimos 12 meses', correct: false },
+      { text: 'Compra en 6 o más meses distintos en los últimos 12 meses', correct: true },
+      { text: 'Sus 2 meses top concentran el 70% o más del volumen anual', correct: false },
+      { text: 'Tiene contrato SaaS vigente, independiente de la frecuencia de compra', correct: false },
+    ]
+  },
+  {
+    text: '¿Cuál es el score mínimo (escala 0–4) para que un cliente sea clasificado como <strong>A+</strong>?',
+    feedback_ok: '✓ Correcto. A+ requiere score ≥ 3.5. Los otros rangos son: A (2.5–3.4), B (1.5–2.4) y C (< 1.5).',
+    feedback_nok: '✗ Incorrecto. El umbral A+ es ≥ 3.5 en la escala 0–4.',
+    options: [
+      { text: '≥ 3.0', correct: false },
+      { text: '≥ 3.5', correct: true },
+      { text: '≥ 4.0', correct: false },
+      { text: '≥ 2.5', correct: false },
+    ]
+  },
+  {
+    text: '¿Cuántos puntos IPC suma una <strong>llamada comercial</strong>?',
+    feedback_ok: '✓ Correcto. Llamada = 3 pts. Orden completo: Presencial (10) · Café (8) · Virtual (6) · Llamada (3) · Email/WA (2).',
+    feedback_nok: '✗ Incorrecto. La llamada suma 3 pts. Orden: Presencial 10 · Café 8 · Virtual 6 · Llamada 3 · Email/WA 2.',
+    options: [
+      { text: '2 pts', correct: false },
+      { text: '3 pts', correct: true },
+      { text: '6 pts', correct: false },
+      { text: '10 pts', correct: false },
+    ]
+  },
+  {
+    text: 'Según el framework PROPÓSITO, ¿qué debe representar el <strong>70%</strong> de las interacciones con clientes A+?',
+    feedback_ok: '✓ Correcto. 70% desafíos · 20% reportes · 10% NPS. Sin propósito declarado, la interacción no suma al plan.',
+    feedback_nok: '✗ Incorrecto. El 70% debe ir a desafíos y propuestas de valor. El 20% a reportes y el 10% a NPS/feedback.',
+    options: [
+      { text: 'Reportes de resultados y métricas del trimestre', correct: false },
+      { text: 'Desafíos y propuestas de valor para el cliente', correct: true },
+      { text: 'NPS y feedback de satisfacción', correct: false },
+      { text: 'Seguimiento de cotizaciones y renovaciones', correct: false },
+    ]
+  }
+];
+
+// ─── ESTADO ───────────────────────────────────────────────────────────────────
+const MSGS = [
+  { msg: 'Necesitas repasar la capacitación.', sub: 'Revisa los criterios de segmentación, los rangos por sub-segmento, los puntos por interacción y el framework PROPÓSITO.' },
+  { msg: 'Vas por buen camino, pero hay conceptos que reforzar.', sub: 'Repasa los rangos de score A+/A/B/C y la tabla de puntos por tipo de interacción.' },
+  { msg: 'Buen resultado. Solo un detalle a repasar.', sub: 'Revisa la respuesta marcada para consolidar el concepto.' },
+  { msg: '¡Excelente! Dominas la segmentación y metodología IPC.', sub: 'Listo para la siguiente capacitación.' }
+];
+
+let shuffled = [];      // shuffled options per question
+let correctIdx = [];    // correct option index after shuffle
+let answered = new Array(QUESTIONS.length).fill(null);
+let submitted = false;
+let finalScore = 0;
+
+// ─── SHUFFLE ──────────────────────────────────────────────────────────────────
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+// ─── RENDER ───────────────────────────────────────────────────────────────────
+function renderQuiz() {
+  shuffled = QUESTIONS.map(q => shuffle(q.options));
+  correctIdx = shuffled.map(opts => opts.findIndex(o => o.correct));
+
+  const area = document.getElementById('quiz-area');
+  area.innerHTML = QUESTIONS.map((q, qi) => `
+    <div class="qblock" id="qblock-${qi}">
+      <div class="q-num">Pregunta ${qi + 1} de ${QUESTIONS.length}</div>
+      <div class="q-text">${q.text}</div>
+      <div class="opts" id="opts-${qi}">
+        ${shuffled[qi].map((opt, oi) => `
+          <div class="opt" id="opt-${qi}-${oi}" onclick="selectOpt(${qi},${oi})">
+            <div class="dot"></div>
+            <div class="opt-label">${opt.text}</div>
+          </div>
+        `).join('')}
+      </div>
+      <div class="feedback fb-ok" id="fb-ok-${qi}">${q.feedback_ok}</div>
+      <div class="feedback fb-nok" id="fb-nok-${qi}">${q.feedback_nok}</div>
+    </div>
+    ${qi < QUESTIONS.length - 1 ? '<hr class="divider">' : ''}
+  `).join('');
+}
+
+// ─── INTERACCIÓN ─────────────────────────────────────────────────────────────
+function selectOpt(qi, oi) {
+  if (submitted) return;
+  document.querySelectorAll(`#opts-${qi} .opt`).forEach(o => o.classList.remove('sel'));
+  document.getElementById(`opt-${qi}-${oi}`).classList.add('sel');
+  answered[qi] = oi;
+  checkReady();
+}
+
+function checkReady() {
+  const email = document.getElementById('exec-email').value.trim();
+  document.getElementById('submit-btn').disabled = !(email && answered.every(a => a !== null));
+}
+
+// ─── SUBMIT ───────────────────────────────────────────────────────────────────
+function submitQuiz() {
+  submitted = true;
+  document.getElementById('submit-btn').style.display = 'none';
+  let score = 0;
+
+  QUESTIONS.forEach((q, qi) => {
+    const correct = correctIdx[qi];
+    const chosen = answered[qi];
+    document.querySelectorAll(`#opts-${qi} .opt`).forEach(o => o.classList.add('locked'));
+    if (chosen === correct) {
+      document.getElementById(`opt-${qi}-${chosen}`).classList.add('correct');
+      document.getElementById(`fb-ok-${qi}`).classList.add('show');
+      score++;
+    } else {
+      document.getElementById(`opt-${qi}-${chosen}`).classList.add('wrong');
+      document.getElementById(`opt-${qi}-${correct}`).classList.add('missed');
+      document.getElementById(`fb-nok-${qi}`).classList.add('show');
+    }
+  });
+
+  finalScore = score;
+  const idx = Math.min(score, 3);
+  document.getElementById('score-num').innerHTML = score + '<span>/' + QUESTIONS.length + '</span>';
+  document.getElementById('score-msg').textContent = MSGS[idx].msg;
+  document.getElementById('score-sub').textContent = MSGS[idx].sub;
+  document.getElementById('score-box').classList.add('show');
+  document.getElementById('score-box').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+// ─── GUARDAR EN SHEETS ────────────────────────────────────────────────────────
+function saveToSheets() {
+  const email = document.getElementById('exec-email').value.trim();
+  const btn = document.getElementById('sheets-btn');
+  const status = document.getElementById('sheets-status');
+
+  btn.disabled = true;
+  btn.textContent = 'Guardando…';
+  status.textContent = '';
+  status.className = 'sheets-status';
+
+  const payload = {
+    quiz: QUIZ_NAME,
+    email: email,
+    score: finalScore + '/' + QUESTIONS.length,
+    timestamp: new Date().toLocaleString('es-CL'),
+    answers: QUESTIONS.map((q, qi) => ({
+      question: q.text.replace(/<[^>]+>/g, ''),
+      chosen: shuffled[qi][answered[qi]].text,
+      correct: shuffled[qi][correctIdx[qi]].text,
+      ok: answered[qi] === correctIdx[qi]
+    }))
+  };
+
+  fetch(APPS_SCRIPT_URL, {
+    method: 'POST',
+    mode: 'no-cors',
+    headers: { 'Content-Type': 'text/plain' },
+    body: JSON.stringify(payload)
+  })
+  .then(() => {
+    btn.textContent = '✓ Guardado';
+    status.textContent = 'Resultados registrados correctamente.';
+    status.classList.add('ok');
+  })
+  .catch(() => {
+    btn.disabled = false;
+    btn.textContent = 'Guardar resultados';
+    status.textContent = 'Error al guardar. Intenta de nuevo.';
+    status.classList.add('err');
+  });
+}
+
+// ─── INIT ─────────────────────────────────────────────────────────────────────
+renderQuiz();
+</script>
+</body>
+</html>
